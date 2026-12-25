@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bird Call ID · 15 Indian species</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">BC</div>
+      <div>
+        <div class="brand-name">Bird Call ID</div>
+        <div class="brand-sub">15 Indian species</div>
+      </div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Species the model knows</div>
+      <ul id="species" class="species-list"></ul>
+    </div>
+    <div class="sidebar-foot">
+      Deep Learning AAT, BMSCE<br>
+      CRNN + EfficientNetB0 ensemble · BirdCLEF 2024
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="breadcrumb">Identify / <strong>Classify recordings</strong></div>
+    </div>
+    <div class="content">
+      <header>
+        <h1 class="page-title">Identify a bird from its call</h1>
+        <p class="page-subtitle">Drop recordings, listen to them, then classify each one. The model averages
+          4 networks over up to 8 loud 5-second windows and shows its top 3 guesses.</p>
+      </header>
+
+      <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Add audio recordings">
+        <div class="dropzone-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>
+        </div>
+        <div class="dz-title">Drop bird recordings here, or click to choose files</div>
+        <div class="xs muted">mp3, wav or ogg, up to 25 MB each. You can add several at once.</div>
+        <input id="picker" type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" multiple hidden>
+      </div>
+
+      <div id="files" class="stack-lg"></div>
+    </div>
+  </main>
+</div>
+
+<template id="file-card">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title file-name"></h2>
+        <p class="card-subtitle file-size"></p>
+      </div>
+      <div class="row">
+        <button class="btn primary classify">Classify</button>
+        <button class="btn remove" aria-label="Remove file">Remove</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <audio controls preload="metadata"></audio>
+      <div class="result"></div>
+    </div>
+  </section>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
