@@ -1,0 +1,7 @@
+tensorflow==2.21.0
+keras==3.13.2
+librosa==0.11.0
+matplotlib
+fastapi
+uvicorn
+python-multipart
