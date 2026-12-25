@@ -8,13 +8,15 @@ listen to it, click Classify, and see the top 3 species with confidence bars and
 the model looked at.
 
 ## Setup
-Python 3.11 on macOS (CPU only).
+Python 3.11 on macOS (CPU only). The 4 trained models are included in `models/original/`
+(`crnn.keras`, `crnn_reg.keras`, `effnet_noaug.keras`, `effnet_specaug.keras`, about 120 MB in total),
+so cloning is enough.
 ```
+git clone https://github.com/xenia-creator/bird-call-crnn.git
+cd bird-call-crnn
 python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
-Put the 4 trained models in `models/original/`: `crnn.keras`, `crnn_reg.keras`, `effnet_noaug.keras` and
-`effnet_specaug.keras`. They are not in git because they are too large.
 
 ## Run
 From the project folder:
@@ -23,11 +25,13 @@ From the project folder:
 ```
 Open http://127.0.0.1:8000. Loading the models takes about 10–20 s at startup.
 
-**Try a sample:** if `samples/` holds clips named `<species code>_<anything>.ogg` (for example
-`houcro1_XC198765.ogg`), the page shows them under the upload area. Each one can be played and classified.
-A sample goes through exactly the same path as an upload: the browser downloads the clip, sends it to
-`POST /predict`, and the result also shows the actual species with a tick or cross. The clips are not in git.
-If the folder is missing or empty, the section is hidden.
+**Try a sample (optional):** `samples/` is not in git, and the app works without it. To use it, create a
+`samples/` folder in the project and put clips in it named `<species code>_<anything>.ogg`, `.mp3` or `.wav`
+(for example `houcro1_XC198765.ogg`; the codes are listed in `predict.py`). They show up under the upload
+area in "Try a sample", where each one can be played and classified. A sample goes through exactly the same
+path as an upload: the browser downloads the clip, sends it to `POST /predict`, and the result also shows the
+actual species with a tick or cross. Files whose name does not start with a known code are ignored. If the
+folder is missing or empty, the section is hidden.
 
 Command line, without the web app: `.venv/bin/python predict.py path/to/clip.ogg [more files...]`
 
