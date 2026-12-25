@@ -29,15 +29,17 @@ function showSpecies() {
 }
 
 // One card per file. The audio plays from a local object URL, so nothing is uploaded until Classify.
-function addFile(file) {
+// truth ({code, name}) is only given for sample clips, so the result can show the actual species.
+function addFile(file, truth) {
   const card = document.getElementById('file-card').content.firstElementChild.cloneNode(true);
   const url = URL.createObjectURL(file);
   card.querySelector('.file-name').textContent = file.name;
   card.querySelector('.file-size').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
   card.querySelector('audio').src = url;
-  card.querySelector('.classify').onclick = () => classify(file, card);
+  card.querySelector('.classify').onclick = () => classify(file, card, truth);
   card.querySelector('.remove').onclick = () => { URL.revokeObjectURL(url); card.remove(); };
   list.prepend(card);
+  return card;
 }
 
 function addFiles(files) {
@@ -45,7 +47,7 @@ function addFiles(files) {
 }
 
 // Send the file to the backend. Loading state while waiting; then results or the backend's error message.
-async function classify(file, card) {
+async function classify(file, card, truth) {
   const button = card.querySelector('.classify');
   const result = card.querySelector('.result');
   button.disabled = true;
@@ -57,7 +59,7 @@ async function classify(file, card) {
     const res = await fetch('/predict', { method: 'POST', body: form });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || `Server error (${res.status})`);
-    result.replaceChildren(showResult(data));
+    result.replaceChildren(showResult(data, truth));
     button.textContent = 'Classify again';
   } catch (err) {
     const msg = err instanceof TypeError ? 'Could not reach the server. Is it running?' : err.message;
@@ -76,7 +78,7 @@ function loading() {
 }
 
 // Spectrogram on the left, top 3 with confidence bars on the right, a "not sure" note if low_confidence.
-function showResult(data) {
+function showResult(data, truth) {
   const wrap = el('div', 'stack-lg');
   if (data.low_confidence) {
     wrap.append(el('div', 'callout',
@@ -94,6 +96,10 @@ function showResult(data) {
 
   const right = el('div');
   right.append(el('div', 'section-label', 'Top 3 species'));
+  if (truth) {
+    const ok = data.top3[0].code === truth.code;
+    right.append(el('div', ok ? 'truth ok' : 'truth bad', `${ok ? '✓' : '✗'} Actual: ${truth.name}`));
+  }
   data.top3.forEach((s, i) => right.append(speciesRow(s, i === 0)));
   const n = data.windows_used.length;
   right.append(el('div', 'xs muted', `Averaged over ${n} window${n > 1 ? 's' : ''} of 5 s and 4 models.`));
@@ -130,4 +136,65 @@ dropzone.ondrop = (e) => {
 };
 picker.onchange = () => { addFiles(picker.files); picker.value = ''; };
 
+// ---------------------------------------------------------------- sample clips
+const PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+const PAUSE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+
+// Ask the backend which sample clips exist; keep the section hidden if there are none.
+async function loadSamples() {
+  let samples = [];
+  try {
+    const res = await fetch('/samples');
+    if (res.ok) samples = await res.json();
+  } catch { /* server unreachable: leave the section hidden */ }
+  if (!samples.length) return;
+  const grid = document.getElementById('samples');
+  for (const s of samples) grid.append(sampleCard(s));
+  document.getElementById('samples-section').hidden = false;
+}
+
+// A small card: play/pause button, common name, code, and Classify.
+function sampleCard(s) {
+  const card = document.getElementById('sample-card').content.firstElementChild.cloneNode(true);
+  const audio = card.querySelector('audio');
+  const play = card.querySelector('.play-btn');
+  audio.src = '/samples/' + encodeURIComponent(s.filename);
+  card.querySelector('.sample-name').textContent = s.name;
+  card.querySelector('.badge').textContent = s.code;
+  play.innerHTML = PLAY;
+  play.onclick = () => (audio.paused ? audio.play() : audio.pause());
+  audio.onplay = () => { play.innerHTML = PAUSE; play.setAttribute('aria-label', 'Pause ' + s.name); };
+  audio.onpause = () => { play.innerHTML = PLAY; play.setAttribute('aria-label', 'Play ' + s.name); };
+  play.setAttribute('aria-label', 'Play ' + s.name);
+  const button = card.querySelector('.classify-sample');
+  button.onclick = () => classifySample(s, button);
+  return card;
+}
+
+// Same flow as an upload: download the clip as a File, add a normal file card, call classify().
+async function classifySample(s, button) {
+  button.disabled = true;
+  button.textContent = 'Loading…';
+  try {
+    const res = await fetch('/samples/' + encodeURIComponent(s.filename));
+    if (!res.ok) throw new Error();
+    const blob = await res.blob();
+    const file = new File([blob], s.filename, { type: blob.type });
+    const card = addFile(file, { code: s.code, name: s.name });
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    classify(file, card, { code: s.code, name: s.name });
+    button.textContent = 'Classify';
+  } catch {
+    button.textContent = 'Could not load';
+  }
+  button.disabled = false;
+}
+
+// Only one clip plays at a time: when any <audio> starts, pause all the others.
+// 'play' doesn't bubble, so listen in the capture phase.
+document.addEventListener('play', (e) => {
+  for (const a of document.querySelectorAll('audio')) if (a !== e.target) a.pause();
+}, true);
+
 showSpecies();
+loadSamples();

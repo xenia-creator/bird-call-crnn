@@ -23,6 +23,12 @@ From the project folder:
 ```
 Open http://127.0.0.1:8000. Loading the models takes about 10–20 s at startup.
 
+**Try a sample:** if `samples/` holds clips named `<species code>_<anything>.ogg` (for example
+`houcro1_XC198765.ogg`), the page shows them under the upload area. Each one can be played and classified.
+A sample goes through exactly the same path as an upload: the browser downloads the clip, sends it to
+`POST /predict`, and the result also shows the actual species with a tick or cross. The clips are not in git.
+If the folder is missing or empty, the section is hidden.
+
 Command line, without the web app: `.venv/bin/python predict.py path/to/clip.ogg [more files...]`
 
 ## How it works
@@ -37,7 +43,7 @@ Command line, without the web app: `.venv/bin/python predict.py path/to/clip.ogg
    The app returns the top 3. If the top score is under 50%, it shows a "not sure" message.
 
 Files: `predict.py` holds the preprocessing and the ensemble (functions copied from the Kaggle notebooks),
-`app.py` is the FastAPI backend (`POST /predict` plus the static frontend), and `static/` holds the HTML, CSS and JS.
+`app.py` is the FastAPI backend (`POST /predict`, `GET /samples`, the sample audio and the static frontend), and `static/` holds the HTML, CSS and JS.
 `notebooks/` has the Kaggle training notebooks.
 
 ## Results (held-out test set, 449 recordings, one window per recording)

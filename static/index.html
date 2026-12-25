@@ -48,6 +48,19 @@
       </div>
 
       <div id="files" class="stack-lg"></div>
+
+      <section id="samples-section" class="card" hidden>
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Try a sample</h2>
+            <p class="card-subtitle">One xeno-canto clip per species. Classify runs the same model as an upload.
+              Some of these clips were probably used in training, so this is a demo, not an accuracy test.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="samples" class="sample-grid"></div>
+        </div>
+      </section>
     </div>
   </main>
 </div>
@@ -69,6 +82,18 @@
       <div class="result"></div>
     </div>
   </section>
+</template>
+
+<template id="sample-card">
+  <div class="sample">
+    <button class="play-btn"></button>
+    <div class="sample-text">
+      <div class="sample-name"></div>
+      <span class="badge"></span>
+    </div>
+    <button class="btn sm classify-sample">Classify</button>
+    <audio preload="none"></audio>
+  </div>
 </template>
 
 <script src="app.js"></script>

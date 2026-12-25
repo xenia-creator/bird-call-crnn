@@ -60,3 +60,25 @@
 ### Next
 - Manually test the page in a browser, including several files and an error case.
 - Session 3 leftovers: viva questions.
+
+## Session 2b: "Try a sample" section (25 Dec 2026)
+
+### Done
+- app.py: GET /samples lists clips in samples/ whose filename starts with a species code (filename, code, name);
+  samples/ mounted as static files at /samples (check_dir=False, so the app still starts without the folder).
+  Both are registered before the / mount. /predict and predict.py unchanged.
+- static/: "Try a sample" card below the upload area and file list. 15 small cards, each with play/pause,
+  common name, code and Classify. Classify downloads the clip, wraps it as a File and goes through the same
+  addFile -> classify -> POST /predict path as an upload. The result also shows "Actual: <name>" with a tick or cross.
+  Only one <audio> plays at a time (a capture-phase 'play' listener pauses the others). Section hidden if
+  /samples returns nothing.
+- README.md updated.
+- Checks run (curl, on port 8001): GET /samples -> 15 items; all 15 clips served as audio/ogg, byte counts
+  match disk; ../ traversal -> 404; all 15, downloaded from /samples then posted to /predict -> 15/15 correct
+  (sanity check only; clips probably include training data). Missing or empty samples dir -> [];
+  the static mount with check_dir=False doesn't crash on a missing dir.
+
+### Known issues
+- Still no browser check (Chrome extension not connected): sample cards' layout, play/pause icons,
+  one-at-a-time playback, scroll-to-result and the tick/cross are untested in a real page.
+- Clips with an unknown or missing species prefix are silently left out of /samples.

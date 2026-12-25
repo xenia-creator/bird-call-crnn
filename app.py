@@ -20,6 +20,7 @@ import predict as P
 ALLOWED = {'.mp3', '.wav', '.ogg'}
 MAX_BYTES = 25 * 1024 * 1024
 LOW_CONF = 0.5
+SAMPLES_DIR = 'samples'
 # white (quiet) -> page accent blue -> near-black (loud), to match the frontend colours
 CMAP = LinearSegmentedColormap.from_list('page', ['#ffffff', '#eef2fd', '#b8c8f8', '#2f5bea', '#101828'])
 
@@ -91,4 +92,19 @@ def predict_endpoint(file: UploadFile):
         os.remove(path)
 
 
+@app.get('/samples')
+def list_samples():
+    """Sample clips in samples/ whose filename starts with a species code, e.g. houcro1_XC198765.ogg."""
+    if not os.path.isdir(SAMPLES_DIR):
+        return []
+    out = []
+    for f in sorted(os.listdir(SAMPLES_DIR)):
+        code = f.split('_')[0]
+        if os.path.splitext(f)[1].lower() in ALLOWED and code in P.SPECIES:
+            out.append({'filename': f, 'code': code, 'name': P.NAMES[P.SPECIES.index(code)]})
+    return out
+
+
+# order matters: /predict and /samples first, then the audio files, then the page at /
+app.mount('/samples', StaticFiles(directory=SAMPLES_DIR, check_dir=False), name='samples')
 app.mount('/', StaticFiles(directory='static', html=True), name='static')
