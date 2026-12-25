@@ -11,7 +11,7 @@ Identify bird species from audio recordings. Dataset: BirdCLEF 2024 (Kaggle, xen
 2,988 recordings. Stratified recording-level split 70/15/15, seed 42: train 2,091 / val 448 / test 449. Zero leakage between sets.
 
 ## Species: label index order
-Matches the SPECIES list in bird-efficientnet. Still verify against bird-crnn.
+Verified: identical SPECIES list in bird-preprocessing, bird-crnn and bird-efficientnet.
 0 comtai1  Common Tailorbird
 1 asikoe2  Asian Koel
 2 ruftre2  Rufous Treepie
@@ -30,13 +30,17 @@ Matches the SPECIES list in bird-efficientnet. Still verify against bird-crnn.
 
 ## Preprocessing (MUST match exactly at inference)
 - librosa.load(path, sr=32000, mono=True)
-- 5 s windows = 160,000 samples (pad short clips with zeros)
-- Training used an energy filter: keep windows with RMS >= 0.5 x max RMS, loudest first, at most 8 per recording
-- Log-mel: n_fft=2048, hop_length=512, n_mels=128, fmin=50, fmax=14000,
-  then librosa.power_to_db(S, ref=np.max). Range is about -80 to 0 dB. Shape (128, 313).
-- CRNN input: X = (dB + 80) / 80, then add a channel axis -> (128, 313, 1), range 0-1.
-  Check in bird-crnn whether this is also clipped.
-- EfficientNet input: X = np.clip((dB + 80) / 80 * 255, 0, 255) -> (128, 313, 1), range 0-255.
+- 5 s windows = 160,000 samples, non-overlapping: n = len(y) // WIN, a partial last window is dropped.
+- Clips shorter than 5 s are LOOPED with np.tile to fill 5 s (not zero padded). See get_windows in bird-preprocessing cell 2.
+- Window selection: train used an energy filter (RMS >= 0.5 x max RMS, loudest first, at most 8 per recording).
+  Val/test used ONE window: argmax(rms[:3]), the loudest of the first 3 windows. Test results come from that window.
+- Log-mel (per 5 s window, so ref=np.max is that window's own peak): n_fft=2048, hop_length=512, n_mels=128,
+  fmin=50, fmax=14000, then librosa.power_to_db(S, ref=np.max). Default top_db=80, so range is -80 to 0 dB. Shape (128, 313).
+- Log-mels were stored as float16, then cast to float32 when loaded. Inference repeats this cast.
+- CRNN input: X = (dB + 80) / 80, then add a channel axis -> (128, 313, 1), range 0-1. Not clipped in bird-crnn
+  (a no-op anyway, because of top_db=80).
+- EfficientNet input: X = np.clip((dB + 80) / 80 * 255, 0, 255) -> (128, 313, 1), range 0-255. Training clipped;
+  the final ensemble in bird-crnn used Xte * 255 unclipped (equivalent).
   The model concatenates the 1 channel to 3 internally and has built-in normalisation, with no Rescaling layer.
 
 ## Models (.keras files, Keras 3, originals in models/original/)
@@ -44,11 +48,12 @@ Matches the SPECIES list in bird-efficientnet. Still verify against bird-crnn.
 |---|---|---|---|
 | crnn.keras (CRNN base) | 1.13M | 13.7 MB | 0-1 |
 | crnn_reg.keras (CRNN + SpatialDropout, Dropout, AdamW) | 1.13M | 13.7 MB | 0-1 |
-| effnet_noaug.keras (EfficientNetB0 fine-tuned) | 4.05M | 47 MB | 0-255 |
-| effnet_specaug.keras (EfficientNetB0 + SpecAugment) | 4.05M | 47 MB | 0-255 |
+| effnet_noaug.keras (EfficientNetB0 fine-tuned) | 4.07M | 47 MB | 0-255 |
+| effnet_specaug.keras (EfficientNetB0 + SpecAugment) | 4.07M | 47 MB | 0-255 |
 
-- Loading needs custom_objects={'SpecAugment': SpecAugment}. Copy the EXACT SpecAugment class from bird-crnn cell 2
-  (custom keras layer, max_f=12, max_t=25, n=2, returns x unchanged when training=False).
+- Loading needs custom_objects={'SpecAugment': SpecAugment}. Copy the EXACT SpecAugment class from bird-crnn cell 1
+  (0-indexed; custom keras layer, max_f=12, max_t=25, n=2, returns x unchanged when training=False).
+- The training code for effnet_noaug is not in any notebook; only the SpecAugment version is.
 - Files are about two-thirds Adam optimizer state. For inference: load_model(..., compile=False).
 
 ## CRNN architecture
@@ -95,21 +100,23 @@ The model always picks one of the 15 species, even for other birds or noise.
 - Plain tensorflow on CPU. Do NOT install tensorflow-metal, it failed earlier with a version mismatch.
 
 ## Folders
-- models/original/  full .keras files (not in git)
-- models/           slim inference copies
+- models/original/  full .keras files, loaded directly by predict.py (no .keras file is committed to git)
 - notebooks/        bird-preprocessing, bird-crnn, bird-efficientnet (read only, they run on Kaggle)
 - samples/          test clips (not in git)
 - design/           frontend template
 - static/           the frontend
 
 ## Session plan
-1. predict.py: audio file in, top 3 species out, checked against Kaggle
+1. predict.py: audio file in, top 3 species out
+   Decisions: up to 8 windows per clip via the training energy filter; clips under 5 s looped with np.tile;
+   float16 cast kept; a fully silent file raises a clear error; models loaded from models/original/.
+   Average the 4 models per window, then average across windows.
 2. app.py: FastAPI backend
 3. static/: frontend from the template, README, viva questions
 
 ## Working rules
-- Work only on the current session's steps, one at a time.
-- After each step, stop and tell me: what changed, why, how to check it, and one viva line.
+- Work only on the current session's steps. Build the whole session in one go, then explain:
+  what changed, why, how to check it, and viva lines.
 - At anything marked DECISION, give me 2 or 3 options with your recommendation and wait.
 - If the notebooks disagree with this file, the notebooks win. Tell me what differed.
 - Never report a check as passed unless you ran it. Show the output.
